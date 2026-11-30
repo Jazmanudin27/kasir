@@ -541,15 +541,13 @@ export default function App() {
 
           {/* KANAN: PANEL PESANAN */}
           <aside className="pos-cart d-flex flex-column">
-            <div className="cart-header px-4 py-3">
+            <div className="cart-header px-3 py-2">
               <div className="d-flex align-items-center justify-content-between mb-2">
                 <div className="d-flex align-items-center gap-2">
-                  <h2 className="h6 mb-0 fw-800 text-white">
+                  <h2 className="h6 mb-0 fw-800 text-white" style={{ fontSize: "0.9rem" }}>
                     Pesanan <span className="order-no">{orderNo}</span>
                   </h2>
-                  <span className="badge cart-count-badge rounded-pill">
-                    {totalQty}
-                  </span>
+                  <span className="badge cart-count-badge rounded-pill">{totalQty}</span>
                 </div>
                 <button
                   className="btn btn-sm btn-clear-cart"
@@ -581,85 +579,67 @@ export default function App() {
               </div>
             </div>
 
-            <div className="cart-items flex-grow-1 overflow-y-auto px-3 py-3">
+            <div className="cart-items flex-grow-1 overflow-y-auto px-2 py-2">
               {cart.length === 0 ? (
-                <div className="empty-cart text-center py-5">
-                  <div className="empty-cart-icon mx-auto mb-3">
+                <div className="empty-cart text-center py-4">
+                  <div className="empty-cart-icon mx-auto mb-2" style={{ width: 48, height: 48, fontSize: "1.3rem" }}>
                     <i className="bi bi-receipt" />
                   </div>
-                  <p className="mb-1 fw-bold text-dark">Belum ada pesanan</p>
-                  <small className="text-muted">
-                    Ketuk gambar menu di kiri untuk input harga
-                  </small>
+                  <p className="mb-1 fw-bold small text-dark">Belum ada pesanan</p>
+                  <small className="text-muted" style={{ fontSize: "0.74rem" }}>Ketuk gambar menu untuk input harga</small>
                 </div>
               ) : (
                 cart.map((item, idx) => (
                   <div key={`${item.id}-${item.price}`} className="cart-item">
-                    <div className="d-flex align-items-center gap-2 mb-2">
-                      <img
-                        src={item.img}
-                        alt={item.name}
-                        className="cart-item-thumb"
-                      />
+                    <div className="d-flex align-items-center gap-2 mb-1">
+                      <img src={item.img} alt={item.name} className="cart-item-thumb" />
                       <div className="flex-grow-1 min-w-0">
                         <div className="fw-bold text-truncate">{item.name}</div>
-                        <div className="small text-muted">
-                          {formatRupiah(item.price)}
-                        </div>
+                        <div className="text-muted" style={{ fontSize: "0.74rem" }}>{formatRupiah(item.price)}</div>
                       </div>
                       <button
-                        className="btn btn-sm btn-link text-danger p-1"
+                        className="btn btn-sm btn-link text-danger p-0"
                         title="Hapus"
                         onClick={() => handleRemoveCartItem(idx)}
                       >
-                        <i className="bi bi-x-circle-fill fs-5" />
+                        <i className="bi bi-x-circle-fill" />
                       </button>
                     </div>
                     <div className="d-flex align-items-center justify-content-between">
-                      <div className="d-flex align-items-center gap-2">
-                        <button
-                          className="btn btn-qty-sm"
-                          onClick={() => handleCartQty(idx, -1)}
-                        >
+                      <div className="d-flex align-items-center gap-1">
+                        <button className="btn btn-qty-sm" onClick={() => handleCartQty(idx, -1)}>
                           <i className="bi bi-dash" />
                         </button>
-                        <span className="fw-800 px-1">{item.qty}</span>
-                        <button
-                          className="btn btn-qty-sm"
-                          onClick={() => handleCartQty(idx, 1)}
-                        >
+                        <span className="fw-800 px-1 small">{item.qty}</span>
+                        <button className="btn btn-qty-sm" onClick={() => handleCartQty(idx, 1)}>
                           <i className="bi bi-plus" />
                         </button>
                       </div>
-                      <div className="cart-subtotal">
-                        {formatRupiah(item.price * item.qty)}
-                      </div>
+                      <div className="cart-subtotal">{formatRupiah(item.price * item.qty)}</div>
                     </div>
                   </div>
                 ))
               )}
             </div>
 
-            <div className="cart-footer p-3">
-              <div className="summary-card p-3 mb-3">
-                <div className="d-flex justify-content-between align-items-center mb-1">
-                  <span className="summary-label">Total Porsi</span>
-                  <span className="fw-bold text-dark">{totalQty} porsi</span>
-                </div>
-                <div className="summary-divider my-2" />
+            <div className="cart-footer p-2">
+              <div className="summary-card p-2 mb-2">
                 <div className="d-flex justify-content-between align-items-center">
-                  <span className="fw-bold text-dark">Total Bayar</span>
-                  <span className="fw-800 fs-3 total-price-text">
-                    {formatRupiah(totalAmount)}
-                  </span>
+                  <span className="summary-label" style={{ fontSize: "0.76rem" }}>Total Porsi</span>
+                  <span className="fw-bold small text-dark">{totalQty} porsi</span>
+                </div>
+                <div className="summary-divider my-1" />
+                <div className="d-flex justify-content-between align-items-center">
+                  <span className="fw-bold small text-dark">Total Bayar</span>
+                  <span className="fw-800 fs-5 total-price-text">{formatRupiah(totalAmount)}</span>
                 </div>
               </div>
               <button
-                className="btn btn-pay btn-lg w-100 fw-800 py-3"
+                className="btn btn-pay w-100 fw-800 py-2"
                 disabled={cart.length === 0}
                 onClick={() => setCheckoutOpen(true)}
               >
-                <i className="bi bi-cash-stack me-2" /> Bayar Sekarang
+                <i className="bi bi-cash-stack me-1" /> Bayar Sekarang
               </button>
             </div>
           </aside>
