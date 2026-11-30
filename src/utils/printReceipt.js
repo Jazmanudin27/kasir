@@ -78,8 +78,6 @@ export function printRawBT(receipt, paperSize = '58mm') {
   out += ALIGN_CENTER;
   out += 'Terima Kasih Atas Kunjungan Anda\n';
   out += 'Selamat Menikmati!\n';
-  out += '\n\n\n';
-  out += CUT;
 
   const base64 = btoa(out);
   window.location.href = `rawbt:base64,${base64}`;
@@ -124,7 +122,7 @@ export function printThermalReceipt(receipt, paperSize = '58mm') {
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       width: ${widthMm}mm;
-      padding: 3mm 2.5mm 6mm;
+      padding: 2mm 2mm 1mm;
       font-family: 'Courier New', Courier, monospace;
       font-size: ${widthMm === 80 ? '12px' : '11px'};
       line-height: 1.35;
