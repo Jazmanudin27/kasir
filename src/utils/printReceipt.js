@@ -1,17 +1,17 @@
-import { formatRupiah } from './format';
+import { formatRupiah } from "./format";
 
 function escapeHtml(str) {
-  return String(str ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
+  return String(str ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
 }
 
 function toAscii(str) {
-  return String(str ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\x20-\x7E]/g, ' ');
+  return String(str ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\x20-\x7E]/g, " ");
 }
 
 function padLine(left, right, width) {
@@ -19,65 +19,80 @@ function padLine(left, right, width) {
   const r = toAscii(right);
   const spaceCount = width - l.length - r.length;
   if (spaceCount >= 1) {
-    return l + ' '.repeat(spaceCount) + r;
+    return l + " ".repeat(spaceCount) + r;
   }
   const maxLeft = Math.max(1, width - r.length - 1);
-  return l.slice(0, maxLeft) + ' ' + r;
+  return l.slice(0, maxLeft) + " " + r;
 }
 
 /**
  * Bangun perintah ESC/POS mentah untuk printer thermal (58mm = 32 kolom, 80mm = 48 kolom)
  * dan kirim langsung ke aplikasi RawBT Android via rawbt:base64,... (instan < 0.5 detik).
  */
-export function printRawBT(receipt, paperSize = '58mm') {
+export function printRawBT(receipt, paperSize = "58mm") {
   if (!receipt) return;
 
-  const cols = paperSize === '80mm' ? 48 : 32;
-  const line = '-'.repeat(cols);
+  const cols = paperSize === "80mm" ? 48 : 32;
+  const line = "-".repeat(cols);
   const items = receipt.items || [];
 
-  const ESC = '\x1B';
-  const GS = '\x1D';
-  const INIT = ESC + '@';
-  const ALIGN_LEFT = ESC + 'a\x00';
-  const ALIGN_CENTER = ESC + 'a\x01';
-  const BOLD_ON = ESC + 'E\x01';
-  const BOLD_OFF = ESC + 'E\x00';
-  const SIZE_NORMAL = GS + '!\x00';
-  const SIZE_TALL = GS + '!\x01'; // double height (pas 1 baris di 58mm)
-  const CUT = GS + 'V\x42\x00';
+  const ESC = "\x1B";
+  const GS = "\x1D";
+  const INIT = ESC + "@";
+  const ALIGN_LEFT = ESC + "a\x00";
+  const ALIGN_CENTER = ESC + "a\x01";
+  const BOLD_ON = ESC + "E\x01";
+  const BOLD_OFF = ESC + "E\x00";
+  const SIZE_NORMAL = GS + "!\x00";
+  const SIZE_TALL = GS + "!\x01"; // double height (pas 1 baris di 58mm)
+  const CUT = GS + "V\x42\x00";
 
-  let out = '';
+  let out = "";
   out += INIT;
   out += ALIGN_CENTER;
-  out += BOLD_ON + SIZE_TALL + 'RM. HAJI AAH PUTRA\n';
-  out += SIZE_NORMAL + BOLD_OFF + 'Struk Pembayaran\n';
-  out += ALIGN_LEFT + line + '\n';
+  out += BOLD_ON + SIZE_TALL + "RM. HAJI AAH PUTRA\n";
+  out += SIZE_NORMAL + BOLD_OFF + "Struk Pembayaran\n";
+  out += ALIGN_LEFT + line + "\n";
 
-  out += padLine('No Order', receipt.order_no || '-', cols) + '\n';
-  out += padLine('Tanggal', receipt.created_at || '-', cols) + '\n';
-  out += padLine('Tipe', receipt.order_type || '-', cols) + '\n';
-  out += line + '\n';
+  out += padLine("No Order", receipt.order_no || "-", cols) + "\n";
+  out += padLine("Tanggal", receipt.created_at || "-", cols) + "\n";
+  out += padLine("Tipe", receipt.order_type || "-", cols) + "\n";
+  out += line + "\n";
 
   for (const it of items) {
-    const name = toAscii(it.name || it.product_name || '');
+    const name = toAscii(it.name || it.product_name || "");
     const qty = Number(it.qty || 1);
     const price = Number(it.price || 0);
     const subtotal = Number(it.subtotal ?? price * qty);
-    out += BOLD_ON + name.slice(0, cols) + BOLD_OFF + '\n';
-    out += padLine(` ${qty} x ${formatRupiah(price)}`, formatRupiah(subtotal), cols) + '\n';
+    out += BOLD_ON + name.slice(0, cols) + BOLD_OFF + "\n";
+    out +=
+      padLine(
+        ` ${qty} x ${formatRupiah(price)}`,
+        formatRupiah(subtotal),
+        cols,
+      ) + "\n";
   }
 
-  out += line + '\n';
-  out += BOLD_ON + SIZE_TALL + padLine('TOTAL', formatRupiah(receipt.total_amount), cols) + '\n';
+  out += line + "\n";
+  out +=
+    BOLD_ON +
+    SIZE_TALL +
+    padLine("TOTAL", formatRupiah(receipt.total_amount), cols) +
+    "\n";
   out += SIZE_NORMAL + BOLD_OFF;
-  out += padLine('Tunai', formatRupiah(receipt.cash_paid), cols) + '\n';
-  out += BOLD_ON + padLine('Kembalian', formatRupiah(receipt.change_amount), cols) + BOLD_OFF + '\n';
-  out += line + '\n';
+  out += padLine("Tunai", formatRupiah(receipt.cash_paid), cols) + "\n";
+  out +=
+    BOLD_ON +
+    padLine("Kembalian", formatRupiah(receipt.change_amount), cols) +
+    BOLD_OFF +
+    "\n";
+  out += line + "\n";
 
   out += ALIGN_CENTER;
-  out += 'Terima Kasih Atas Kunjungan Anda\n';
-  out += 'Selamat Menikmati!\n';
+  out += "Terima Kasih Atas Kunjungan Anda\n";
+  out += "Selamat Menikmati!\n";
+  out += "\n\n\n";
+  out += CUT;
 
   const base64 = btoa(out);
   window.location.href = `rawbt:base64,${base64}`;
@@ -86,14 +101,14 @@ export function printRawBT(receipt, paperSize = '58mm') {
 /**
  * Fallback cetak browser biasa (untuk PC / iPad AirPrint) via hidden iframe.
  */
-export function printThermalReceipt(receipt, paperSize = '58mm') {
+export function printThermalReceipt(receipt, paperSize = "58mm") {
   if (!receipt) return;
-  const widthMm = paperSize === '80mm' ? 80 : 58;
+  const widthMm = paperSize === "80mm" ? 80 : 58;
   const items = receipt.items || [];
 
   const rowsHtml = items
     .map((it) => {
-      const name = escapeHtml(it.name || it.product_name || '');
+      const name = escapeHtml(it.name || it.product_name || "");
       const qty = Number(it.qty || 1);
       const price = Number(it.price || 0);
       const subtotal = Number(it.subtotal ?? price * qty);
@@ -107,7 +122,7 @@ export function printThermalReceipt(receipt, paperSize = '58mm') {
         </div>
       `;
     })
-    .join('');
+    .join("");
 
   const html = `<!DOCTYPE html>
 <html lang="id">
@@ -122,22 +137,22 @@ export function printThermalReceipt(receipt, paperSize = '58mm') {
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       width: ${widthMm}mm;
-      padding: 2mm 2mm 1mm;
+      padding: 3mm 2.5mm 6mm;
       font-family: 'Courier New', Courier, monospace;
-      font-size: ${widthMm === 80 ? '12px' : '11px'};
+      font-size: ${widthMm === 80 ? "12px" : "11px"};
       line-height: 1.35;
       color: #000;
       background: #fff;
     }
     .center { text-align: center; }
     .bold { font-weight: 700; }
-    .store { font-size: ${widthMm === 80 ? '15px' : '14px'}; font-weight: 700; letter-spacing: 0.4px; }
+    .store { font-size: ${widthMm === 80 ? "15px" : "14px"}; font-weight: 700; letter-spacing: 0.4px; }
     .sub { font-size: 10px; margin-top: 2px; }
     .line { border-top: 1px dashed #000; margin: 6px 0; }
     .row { display: flex; justify-content: space-between; gap: 6px; }
     .item { margin-bottom: 4px; }
     .item-name { font-weight: 700; word-break: break-word; }
-    .total-row { font-size: ${widthMm === 80 ? '14px' : '13px'}; font-weight: 700; margin: 3px 0; }
+    .total-row { font-size: ${widthMm === 80 ? "14px" : "13px"}; font-weight: 700; margin: 3px 0; }
     .footer { margin-top: 8px; font-size: 10px; }
   </style>
 </head>
@@ -164,13 +179,13 @@ export function printThermalReceipt(receipt, paperSize = '58mm') {
 </body>
 </html>`;
 
-  const iframe = document.createElement('iframe');
-  iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
+  const iframe = document.createElement("iframe");
+  iframe.style.position = "fixed";
+  iframe.style.right = "0";
+  iframe.style.bottom = "0";
+  iframe.style.width = "0";
+  iframe.style.height = "0";
+  iframe.style.border = "0";
   document.body.appendChild(iframe);
 
   const doc = iframe.contentWindow.document;
