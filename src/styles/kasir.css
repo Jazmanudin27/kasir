@@ -1711,3 +1711,66 @@ body,
 .btn-header-icon:hover {
   background: #e5e7eb;
 }
+
+/* Modal Kalkulator 2 Kolom Ringkas (Anti Scroll di Tablet) */
+.pos-modal-dialog.modal-wide-pos {
+  max-width: 650px;
+}
+
+.calc-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 640px) {
+  .calc-two-col {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+.modal-thumb-sm {
+  width: 46px;
+  height: 46px;
+  border-radius: 9px;
+}
+
+.price-display-sm {
+  height: 50px;
+}
+
+.quick-price-2col {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.quick-price-sm {
+  height: 36px;
+  font-size: 0.8rem;
+  padding: 0 4px;
+  border-radius: 9px;
+}
+
+.numpad-compact {
+  gap: 6px;
+}
+
+.btn-numpad-sm {
+  height: 46px;
+  font-size: 1.15rem;
+  border-radius: 10px;
+}
+
+.btn-qty-modal-sm {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  padding: 0;
+}
+
+.modal-qty-sm {
+  width: 48px;
+  height: 36px;
+  font-size: 0.98rem;
+}
