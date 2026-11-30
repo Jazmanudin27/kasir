@@ -236,14 +236,17 @@ export default function App() {
         setMenuModalOpen(false);
         setEditingProduct(null);
         showToast(`Menu "${updated.name}" diperbarui`);
+        return true;
       } else {
         const created = await api.createProduct(payload);
         setProducts((prev) => [created, ...prev]);
         setMenuModalOpen(false);
         showToast(`Menu "${created.name}" disimpan ke database`);
+        return true;
       }
     } catch (err) {
       showToast(err.message || "Gagal menyimpan menu");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -314,8 +317,8 @@ export default function App() {
       ) : activePage === "menu" ? (
         <MenuManagePage
           products={products}
-          onAdd={openAddMenu}
-          onEdit={openEditMenu}
+          saving={saving}
+          onSave={handleSaveMenu}
           onDelete={handleDeleteMenu}
         />
       ) : (

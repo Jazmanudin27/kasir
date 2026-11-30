@@ -1390,3 +1390,219 @@ body,
 .thermal-dash {
   border-top: 1px dashed #94a3b8;
 }
+
+/* Kelola Menu Split-View Visual */
+.manage-visual-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 1199.98px) {
+  .manage-visual-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .manage-visual-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.manage-v-card {
+  background: var(--rm-surface);
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.manage-v-card:hover {
+  border-color: #fb923c;
+  transform: translateY(-2px);
+}
+
+.manage-v-card.selected {
+  border: 2px solid var(--rm-accent);
+  box-shadow: 0 4px 14px rgba(232, 93, 34, 0.2);
+}
+
+.manage-v-img {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+  overflow: hidden;
+}
+
+.manage-v-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.manage-v-img img.img-placeholder {
+  object-fit: contain;
+  background: #fff;
+}
+
+.manage-v-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.manage-v-badge.cat-lauk {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.manage-v-badge.cat-kuah {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.manage-v-badge.cat-minuman {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.manage-v-badge.cat-tambahan {
+  background: #f3e8ff;
+  color: #7e22ce;
+}
+
+.manage-v-body {
+  padding: 0.5rem 0.55rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.manage-v-name {
+  font-weight: 700;
+  font-size: 0.84rem;
+  color: var(--rm-text);
+}
+
+.manage-v-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-v-action {
+  border: none;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 5px 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.btn-v-edit {
+  flex: 1;
+  background: var(--rm-bg);
+  color: var(--rm-text);
+}
+
+.btn-v-edit:hover,
+.manage-v-card.selected .btn-v-edit {
+  background: var(--rm-accent-soft);
+  color: var(--rm-accent-dark);
+}
+
+.btn-v-del {
+  width: 30px;
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.btn-v-del:hover {
+  background: #dc2626;
+  color: #fff;
+}
+
+.btn-new-mode {
+  background: var(--rm-accent);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 4px 10px;
+}
+
+.manage-dropzone {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
+  border: 2px dashed #cbd5e1;
+  background: #fff;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.manage-dropzone:hover {
+  border-color: var(--rm-accent);
+}
+
+.dz-img-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dz-img-placeholder {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #fff;
+  padding-bottom: 24px;
+}
+
+.dz-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(31, 36, 43, 0.8);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+  padding: 6px;
+}
+
+.btn-dz-remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(220, 38, 38, 0.9);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+}
