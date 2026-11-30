@@ -280,13 +280,16 @@ export default function App() {
     setMenuModalOpen(true);
   };
 
+  const sortByNameAZ = (list) =>
+    [...list].sort((a, b) => a.name.localeCompare(b.name, "id", { sensitivity: "base" }));
+
   const handleSaveMenu = async (payload) => {
     setSaving(true);
     try {
       if (payload.id) {
         const updated = await api.updateProduct(payload.id, payload);
         setProducts((prev) =>
-          prev.map((p) => (p.id === updated.id ? updated : p)),
+          sortByNameAZ(prev.map((p) => (p.id === updated.id ? updated : p))),
         );
         setCart((prev) =>
           prev.map((c) =>
@@ -301,7 +304,7 @@ export default function App() {
         return true;
       } else {
         const created = await api.createProduct(payload);
-        setProducts((prev) => [created, ...prev]);
+        setProducts((prev) => sortByNameAZ([...prev, created]));
         setMenuModalOpen(false);
         showToast(`Menu "${created.name}" disimpan ke database`);
         return true;

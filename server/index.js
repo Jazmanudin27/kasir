@@ -84,9 +84,11 @@ app.use('/api/transactions', requireAuth);
 app.use('/api/dashboard', requireAuth);
 app.use('/api/next-order-no', requireAuth);
 
-// GET semua menu
+// GET semua menu (urut A-Z)
 app.get('/api/products', (_req, res) => {
-  const rows = db.prepare('SELECT id, name, category, img, created_at FROM products ORDER BY id ASC').all();
+  const rows = db
+    .prepare('SELECT id, name, category, img, created_at FROM products ORDER BY name COLLATE NOCASE ASC')
+    .all();
   res.json(rows);
 });
 
