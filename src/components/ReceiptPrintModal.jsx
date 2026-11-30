@@ -37,10 +37,13 @@ export default function ReceiptPrintModal({ receipt, onClose }) {
             {/* Ringkasan Kembalian */}
             <div className="text-center mb-2">
               <div className="small text-muted fw-semibold">
-                {receipt.order_no} • {receipt.order_type}
+                {receipt.order_no} • {receipt.order_type} •{' '}
+                <span className="text-dark fw-bold">{receipt.payment_method || 'Tunai'}</span>
               </div>
               <div className="fs-3 fw-800 text-success">
-                Kembali {formatRupiah(receipt.change_amount)}
+                {(receipt.payment_method || 'Tunai') === 'QRIS'
+                  ? 'LUNAS (QRIS)'
+                  : `Kembali ${formatRupiah(receipt.change_amount)}`}
               </div>
             </div>
 

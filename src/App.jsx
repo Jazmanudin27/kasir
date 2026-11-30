@@ -236,13 +236,14 @@ export default function App() {
     setCart((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  const handleCheckout = async (cashPaid) => {
+  const handleCheckout = async (cashPaid, paymentMethod = "Tunai") => {
     setSaving(true);
     const itemsSnapshot = cart.map((it) => ({ ...it, subtotal: it.price * it.qty }));
     const typeSnapshot = orderType;
     try {
       const res = await api.createTransaction({
         order_type: typeSnapshot,
+        payment_method: paymentMethod,
         cash_paid: cashPaid,
         items: itemsSnapshot,
       });
@@ -257,6 +258,7 @@ export default function App() {
       setLastReceipt({
         order_no: res.order_no,
         order_type: typeSnapshot,
+        payment_method: res.payment_method || paymentMethod,
         created_at: createdAt,
         total_amount: res.total_amount,
         cash_paid: res.cash_paid,

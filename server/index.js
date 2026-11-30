@@ -262,6 +262,17 @@ app.get('/api/dashboard', (req, res) => {
     )
     .all(...df.params);
 
+  const byPaymentMethod = db
+    .prepare(
+      `SELECT COALESCE(payment_method, 'Tunai') as payment_method,
+              COUNT(*) as orders,
+              COALESCE(SUM(total_amount), 0) as revenue
+       FROM transactions
+       WHERE ${df.where}
+       GROUP BY COALESCE(payment_method, 'Tunai')`
+    )
+    .all(...df.params);
+
   const topMenus = db
     .prepare(
       `SELECT ti.product_name,
@@ -289,20 +300,28 @@ app.get('/api/dashboard', (req, res) => {
     )
     .all();
 
-  res.json({ kpi, byOrderType, topMenus, dailyTrend });
+  res.json({ kpi, byOrderType, byPaymentMethod, topMenus, dailyTrend });
 });
 
 // POST simpan transaksi
 app.post('/api/transactions', (req, res) => {
-  const { order_type = 'Makan di Tempat', cash_paid = 0, items = [] } = req.body || {};
+  const {
+    order_type = 'Makan di Tempat',
+    payment_method = 'Tunai',
+    cash_paid = 0,
+    items = []
+  } = req.body || {};
 
   if (!Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'Keranjang kosong.' });
   }
 
+  const validMethods = ['Tunai', 'QRIS'];
+  const payMethod = validMethods.includes(payment_method) ? payment_method : 'Tunai';
+
   const totalQty = items.reduce((sum, it) => sum + Number(it.qty || 0), 0);
   const totalAmount = items.reduce((sum, it) => sum + Number(it.price || 0) * Number(it.qty || 0), 0);
-  const cashPaidNum = Number(cash_paid || 0);
+  const cashPaidNum = payMethod === 'QRIS' ? totalAmount : Number(cash_paid || 0);
 
   if (cashPaidNum < totalAmount) {
     return res.status(400).json({ error: 'Uang diterima kurang dari total tagihan.' });
@@ -317,10 +336,10 @@ app.post('/api/transactions', (req, res) => {
   try {
     const txRes = db
       .prepare(
-        `INSERT INTO transactions (order_no, order_type, total_qty, total_amount, cash_paid, change_amount)
-         VALUES (?, ?, ?, ?, ?, ?)`
+        `INSERT INTO transactions (order_no, order_type, payment_method, total_qty, total_amount, cash_paid, change_amount)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(orderNo, order_type, totalQty, totalAmount, cashPaidNum, changeAmount);
+      .run(orderNo, order_type, payMethod, totalQty, totalAmount, cashPaidNum, changeAmount);
 
     const txId = txRes.lastInsertRowid;
     const itemInsert = db.prepare(
@@ -341,6 +360,7 @@ app.post('/api/transactions', (req, res) => {
       id: txId,
       order_no: orderNo,
       next_order_no: nextOrderNo,
+      payment_method: payMethod,
       total_amount: totalAmount,
       cash_paid: cashPaidNum,
       change_amount: changeAmount

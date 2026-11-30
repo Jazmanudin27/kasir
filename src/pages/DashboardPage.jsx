@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
 import { formatRupiah } from '../utils/format';
+import { printRecapRawBT } from '../utils/printReceipt';
 
 const RANGES = [
   { key: 'today', label: 'Hari Ini' },
@@ -57,6 +58,7 @@ export default function DashboardPage() {
 
   const kpi = data?.kpi || { total_orders: 0, total_qty: 0, total_revenue: 0, avg_order: 0 };
   const byType = data?.byOrderType || [];
+  const byPay = data?.byPaymentMethod || [];
   const topMenus = data?.topMenus || [];
 
   const last7Days = useMemo(() => buildLast7Days(data?.dailyTrend || []), [data?.dailyTrend]);
@@ -66,6 +68,29 @@ export default function DashboardPage() {
   const takeAway = byType.find((t) => t.order_type === 'Bungkus') || { orders: 0, revenue: 0 };
   const totalOrdersType = dineIn.orders + takeAway.orders;
   const dineInPct = totalOrdersType === 0 ? 50 : Math.round((dineIn.orders / totalOrdersType) * 100);
+
+  const cashStat = byPay.find((p) => p.payment_method === 'Tunai') || { orders: 0, revenue: 0 };
+  const qrisStat = byPay.find((p) => p.payment_method === 'QRIS') || { orders: 0, revenue: 0 };
+
+  const periodLabel = customDate
+    ? customDate
+    : RANGES.find((r) => r.key === range)?.label || 'Hari Ini';
+
+  const handlePrintRecap = () => {
+    printRecapRawBT(
+      {
+        periodLabel,
+        kpi,
+        cash: cashStat,
+        qris: qrisStat,
+        dineIn,
+        takeAway,
+        topMenus
+      },
+      '58mm'
+    );
+  };
+
   const maxMenuQty = Math.max(...topMenus.map((m) => m.qty_sold), 1);
 
   return (
@@ -101,6 +126,16 @@ export default function DashboardPage() {
             onChange={(e) => setCustomDate(e.target.value)}
             title="Filter tanggal"
           />
+
+          <button
+            type="button"
+            className="btn btn-pay btn-sm px-3 py-1 fw-bold"
+            onClick={handlePrintRecap}
+            disabled={loading}
+            title="Cetak Rekap Tutup Kasir ke RawBT"
+          >
+            <i className="bi bi-printer-fill me-1" /> Cetak Rekap
+          </button>
 
           <button className="btn btn-header-soft btn-sm px-2 py-1" onClick={loadDashboard} title="Refresh">
             <i className="bi bi-arrow-clockwise" />
@@ -154,6 +189,34 @@ export default function DashboardPage() {
                     <div className="kpi-label">Rata-rata / Order</div>
                     <div className="kpi-value text-truncate">{formatRupiah(kpi.avg_order)}</div>
                   </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Rincian Tunai (Laci) vs QRIS */}
+            <div className="row g-2 mb-2">
+              <div className="col-6">
+                <div className="pay-split-card d-flex align-items-center justify-content-between">
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="pay-split-icon icon-cash"><i className="bi bi-cash-stack" /></span>
+                    <div>
+                      <div className="kpi-label">Tunai (Laci)</div>
+                      <div className="small text-muted fw-semibold">{cashStat.orders} transaksi</div>
+                    </div>
+                  </div>
+                  <div className="fw-800 fs-6 text-success">{formatRupiah(cashStat.revenue)}</div>
+                </div>
+              </div>
+              <div className="col-6">
+                <div className="pay-split-card d-flex align-items-center justify-content-between">
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="pay-split-icon icon-qris"><i className="bi bi-qr-code-scan" /></span>
+                    <div>
+                      <div className="kpi-label">QRIS (Rekening)</div>
+                      <div className="small text-muted fw-semibold">{qrisStat.orders} transaksi</div>
+                    </div>
+                  </div>
+                  <div className="fw-800 fs-6 text-primary">{formatRupiah(qrisStat.revenue)}</div>
                 </div>
               </div>
             </div>

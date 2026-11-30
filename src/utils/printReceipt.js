@@ -57,6 +57,7 @@ export function printRawBT(receipt, paperSize = "58mm") {
   out += padLine("No Order", receipt.order_no || "-", cols) + "\n";
   out += padLine("Tanggal", receipt.created_at || "-", cols) + "\n";
   out += padLine("Tipe", receipt.order_type || "-", cols) + "\n";
+  out += padLine("Bayar", receipt.payment_method || "Tunai", cols) + "\n";
   out += line + "\n";
 
   for (const it of items) {
@@ -165,6 +166,7 @@ export function printThermalReceipt(receipt, paperSize = "58mm") {
   <div class="row"><span>No Order</span><span class="bold">${escapeHtml(receipt.order_no)}</span></div>
   <div class="row"><span>Tanggal</span><span>${escapeHtml(receipt.created_at)}</span></div>
   <div class="row"><span>Tipe</span><span>${escapeHtml(receipt.order_type)}</span></div>
+  <div class="row"><span>Bayar</span><span class="bold">${escapeHtml(receipt.payment_method || 'Tunai')}</span></div>
   <div class="line"></div>
   ${rowsHtml}
   <div class="line"></div>
@@ -202,4 +204,70 @@ export function printThermalReceipt(receipt, paperSize = "58mm") {
       }, 1000);
     }, 120);
   };
+}
+
+/**
+ * Cetak Rekap Penjualan (Tutup Kasir) langsung ke RawBT via ESC/POS (instan).
+ */
+export function printRecapRawBT(recap, paperSize = '58mm') {
+  if (!recap) return;
+
+  const cols = paperSize === '80mm' ? 48 : 32;
+  const line = '-'.repeat(cols);
+
+  const ESC = '\x1B';
+  const GS = '\x1D';
+  const INIT = ESC + '@';
+  const ALIGN_LEFT = ESC + 'a\x00';
+  const ALIGN_CENTER = ESC + 'a\x01';
+  const BOLD_ON = ESC + 'E\x01';
+  const BOLD_OFF = ESC + 'E\x00';
+  const SIZE_NORMAL = GS + '!\x00';
+  const SIZE_TALL = GS + '!\x01';
+
+  const now = new Date();
+  const printedAt = `${now.toLocaleDateString('id-ID')} ${now.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit'
+  })}`;
+
+  let out = '';
+  out += INIT;
+  out += ALIGN_CENTER;
+  out += BOLD_ON + SIZE_TALL + 'RM. HAJI AAH PUTRA\n';
+  out += SIZE_NORMAL + 'REKAP PENJUALAN\n' + BOLD_OFF;
+  out += ALIGN_LEFT + line + '\n';
+
+  out += padLine('Periode', recap.periodLabel || 'Hari Ini', cols) + '\n';
+  out += padLine('Dicetak', printedAt, cols) + '\n';
+  out += line + '\n';
+
+  out += padLine('Total Order', `${recap.kpi.total_orders} ord`, cols) + '\n';
+  out += padLine('Total Porsi', `${recap.kpi.total_qty} porsi`, cols) + '\n';
+  out += line + '\n';
+
+  out += BOLD_ON + 'METODE PEMBAYARAN\n' + BOLD_OFF;
+  out += padLine(`Tunai (${recap.cash.orders}x)`, formatRupiah(recap.cash.revenue), cols) + '\n';
+  out += padLine(`QRIS  (${recap.qris.orders}x)`, formatRupiah(recap.qris.revenue), cols) + '\n';
+  out += line + '\n';
+
+  out += BOLD_ON + SIZE_TALL + padLine('TOTAL OMZET', formatRupiah(recap.kpi.total_revenue), cols) + '\n';
+  out += SIZE_NORMAL + BOLD_OFF + line + '\n';
+
+  out += padLine(`Makan Sini (${recap.dineIn.orders}x)`, formatRupiah(recap.dineIn.revenue), cols) + '\n';
+  out += padLine(`Bungkus (${recap.takeAway.orders}x)`, formatRupiah(recap.takeAway.revenue), cols) + '\n';
+
+  if (recap.topMenus && recap.topMenus.length > 0) {
+    out += line + '\n';
+    out += BOLD_ON + 'MENU TERLARIS\n' + BOLD_OFF;
+    for (const m of recap.topMenus.slice(0, 5)) {
+      out += padLine(`${toAscii(m.product_name)} (${m.qty_sold}x)`, formatRupiah(m.revenue), cols) + '\n';
+    }
+  }
+
+  out += line + '\n';
+  out += ALIGN_CENTER + 'Tutup Kasir Selesai\n';
+
+  const base64 = btoa(out);
+  window.location.href = `rawbt:base64,${base64}`;
 }

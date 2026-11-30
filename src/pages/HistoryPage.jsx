@@ -152,6 +152,9 @@ export default function HistoryPage({ onNotify }) {
                         <span className={`badge-order-type ${tx.order_type === 'Bungkus' ? 'type-wrap' : 'type-dine'}`}>
                           {tx.order_type === 'Bungkus' ? 'Bungkus' : 'Makan Sini'}
                         </span>
+                        <span className={`badge-order-type ${(tx.payment_method || 'Tunai') === 'QRIS' ? 'type-qris' : 'type-cash'}`}>
+                          {tx.payment_method || 'Tunai'}
+                        </span>
                       </div>
                       <span className="fw-800 total-price-text">{formatRupiah(tx.total_amount)}</span>
                     </div>
@@ -212,9 +215,13 @@ export default function HistoryPage({ onNotify }) {
                   <span className="text-muted">Waktu</span>
                   <span className="fw-semibold">{selectedTx.created_at}</span>
                 </div>
-                <div className="d-flex justify-content-between small mb-3">
+                <div className="d-flex justify-content-between small mb-1">
                   <span className="text-muted">Tipe</span>
                   <span className="fw-semibold">{selectedTx.order_type}</span>
+                </div>
+                <div className="d-flex justify-content-between small mb-3">
+                  <span className="text-muted">Pembayaran</span>
+                  <span className="fw-bold">{selectedTx.payment_method || 'Tunai'}</span>
                 </div>
 
                 <div className="summary-divider my-3" />

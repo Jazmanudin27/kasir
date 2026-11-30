@@ -40,6 +40,7 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     order_no TEXT NOT NULL,
     order_type TEXT NOT NULL,
+    payment_method TEXT NOT NULL DEFAULT 'Tunai',
     total_qty INTEGER NOT NULL,
     total_amount INTEGER NOT NULL,
     cash_paid INTEGER NOT NULL,
@@ -62,6 +63,12 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_transactions_created_at ON transactions(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_transaction_items_tx_id ON transaction_items(transaction_id);
 `);
+
+// Migrasi aman untuk database lama yang belum punya kolom payment_method
+const txCols = db.prepare('PRAGMA table_info(transactions)').all();
+if (!txCols.some((c) => c.name === 'payment_method')) {
+  db.exec("ALTER TABLE transactions ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'Tunai'");
+}
 
 const countRow = db.prepare('SELECT COUNT(*) as count FROM products').get();
 if (countRow.count === 0) {
