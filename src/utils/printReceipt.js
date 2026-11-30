@@ -7,9 +7,86 @@ function escapeHtml(str) {
     .replaceAll('>', '&gt;');
 }
 
+function toAscii(str) {
+  return String(str ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7E]/g, ' ');
+}
+
+function padLine(left, right, width) {
+  const l = toAscii(left);
+  const r = toAscii(right);
+  const spaceCount = width - l.length - r.length;
+  if (spaceCount >= 1) {
+    return l + ' '.repeat(spaceCount) + r;
+  }
+  const maxLeft = Math.max(1, width - r.length - 1);
+  return l.slice(0, maxLeft) + ' ' + r;
+}
+
 /**
- * Cetak struk format printer thermal (58mm atau 80mm) via hidden iframe
- * agar tidak mengganggu tampilan aplikasi kasir.
+ * Bangun perintah ESC/POS mentah untuk printer thermal (58mm = 32 kolom, 80mm = 48 kolom)
+ * dan kirim langsung ke aplikasi RawBT Android via rawbt:base64,... (instan < 0.5 detik).
+ */
+export function printRawBT(receipt, paperSize = '58mm') {
+  if (!receipt) return;
+
+  const cols = paperSize === '80mm' ? 48 : 32;
+  const line = '-'.repeat(cols);
+  const items = receipt.items || [];
+
+  const ESC = '\x1B';
+  const GS = '\x1D';
+  const INIT = ESC + '@';
+  const ALIGN_LEFT = ESC + 'a\x00';
+  const ALIGN_CENTER = ESC + 'a\x01';
+  const BOLD_ON = ESC + 'E\x01';
+  const BOLD_OFF = ESC + 'E\x00';
+  const SIZE_NORMAL = GS + '!\x00';
+  const SIZE_TALL = GS + '!\x01'; // double height (pas 1 baris di 58mm)
+  const CUT = GS + 'V\x42\x00';
+
+  let out = '';
+  out += INIT;
+  out += ALIGN_CENTER;
+  out += BOLD_ON + SIZE_TALL + 'RM. HAJI AAH PUTRA\n';
+  out += SIZE_NORMAL + BOLD_OFF + 'Struk Pembayaran\n';
+  out += ALIGN_LEFT + line + '\n';
+
+  out += padLine('No Order', receipt.order_no || '-', cols) + '\n';
+  out += padLine('Tanggal', receipt.created_at || '-', cols) + '\n';
+  out += padLine('Tipe', receipt.order_type || '-', cols) + '\n';
+  out += line + '\n';
+
+  for (const it of items) {
+    const name = toAscii(it.name || it.product_name || '');
+    const qty = Number(it.qty || 1);
+    const price = Number(it.price || 0);
+    const subtotal = Number(it.subtotal ?? price * qty);
+    out += BOLD_ON + name.slice(0, cols) + BOLD_OFF + '\n';
+    out += padLine(` ${qty} x ${formatRupiah(price)}`, formatRupiah(subtotal), cols) + '\n';
+  }
+
+  out += line + '\n';
+  out += BOLD_ON + SIZE_TALL + padLine('TOTAL', formatRupiah(receipt.total_amount), cols) + '\n';
+  out += SIZE_NORMAL + BOLD_OFF;
+  out += padLine('Tunai', formatRupiah(receipt.cash_paid), cols) + '\n';
+  out += BOLD_ON + padLine('Kembalian', formatRupiah(receipt.change_amount), cols) + BOLD_OFF + '\n';
+  out += line + '\n';
+
+  out += ALIGN_CENTER;
+  out += 'Terima Kasih Atas Kunjungan Anda\n';
+  out += 'Selamat Menikmati!\n';
+  out += '\n\n\n';
+  out += CUT;
+
+  const base64 = btoa(out);
+  window.location.href = `rawbt:base64,${base64}`;
+}
+
+/**
+ * Fallback cetak browser biasa (untuk PC / iPad AirPrint) via hidden iframe.
  */
 export function printThermalReceipt(receipt, paperSize = '58mm') {
   if (!receipt) return;
@@ -44,11 +121,7 @@ export function printThermalReceipt(receipt, paperSize = '58mm') {
       size: ${widthMm}mm auto;
       margin: 0;
     }
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       width: ${widthMm}mm;
       padding: 3mm 2.5mm 6mm;

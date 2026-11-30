@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { formatRupiah } from '../utils/format';
-import { printThermalReceipt } from '../utils/printReceipt';
+import { printRawBT, printThermalReceipt } from '../utils/printReceipt';
 
 const RANGES = [
   { key: 'today', label: 'Hari Ini' },
@@ -182,13 +182,20 @@ export default function HistoryPage({ onNotify }) {
                   <div className="small text-muted fw-semibold">Detail Struk</div>
                   <h2 className="h5 fw-800 mb-0">{selectedTx.order_no}</h2>
                 </div>
-                <div className="d-flex gap-2">
+                <div className="d-flex gap-1">
                   <button
-                    className="btn btn-sm btn-dark rounded-3 fw-semibold"
-                    onClick={() => printThermalReceipt(selectedTx, '58mm')}
-                    title="Cetak ulang struk thermal 58mm"
+                    className="btn btn-sm btn-success rounded-3 fw-semibold"
+                    onClick={() => printRawBT(selectedTx, '58mm')}
+                    title="Cetak instan via RawBT 58mm"
                   >
-                    <i className="bi bi-printer-fill me-1" /> Cetak
+                    <i className="bi bi-lightning-charge-fill me-1" /> RawBT
+                  </button>
+                  <button
+                    className="btn btn-sm btn-dark rounded-3"
+                    onClick={() => printThermalReceipt(selectedTx, '58mm')}
+                    title="Cetak via browser / PC"
+                  >
+                    <i className="bi bi-printer-fill" />
                   </button>
                   <button
                     className="btn btn-sm btn-outline-danger rounded-3"
