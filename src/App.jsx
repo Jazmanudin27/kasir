@@ -9,6 +9,7 @@ import {
 import PriceModal from "./components/PriceModal";
 import CheckoutModal from "./components/CheckoutModal";
 import AddMenuModal from "./components/AddMenuModal";
+import ReceiptPrintModal from "./components/ReceiptPrintModal";
 import DashboardPage from "./pages/DashboardPage";
 import HistoryPage from "./pages/HistoryPage";
 import MenuManagePage from "./pages/MenuManagePage";
@@ -43,6 +44,7 @@ export default function App() {
 
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [lastReceipt, setLastReceipt] = useState(null);
   const [menuModalOpen, setMenuModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
 
@@ -174,18 +176,31 @@ export default function App() {
 
   const handleCheckout = async (cashPaid) => {
     setSaving(true);
+    const itemsSnapshot = cart.map((it) => ({ ...it, subtotal: it.price * it.qty }));
+    const typeSnapshot = orderType;
     try {
       const res = await api.createTransaction({
-        order_type: orderType,
+        order_type: typeSnapshot,
         cash_paid: cashPaid,
-        items: cart,
+        items: itemsSnapshot,
       });
+      const now = new Date();
+      const createdAt = `${now.toLocaleDateString("id-ID")} ${now.toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+      })}`;
       setCart([]);
       setOrderNo(res.next_order_no);
       setCheckoutOpen(false);
-      showToast(
-        `Transaksi ${res.order_no} tersimpan! Kembalian ${formatRupiah(res.change_amount)}`,
-      );
+      setLastReceipt({
+        order_no: res.order_no,
+        order_type: typeSnapshot,
+        created_at: createdAt,
+        total_amount: res.total_amount,
+        cash_paid: res.cash_paid,
+        change_amount: res.change_amount,
+        items: itemsSnapshot,
+      });
     } catch (err) {
       showToast(err.message || "Gagal menyimpan transaksi");
     } finally {
@@ -567,6 +582,11 @@ export default function App() {
         }}
         onSave={handleSaveMenu}
         onDelete={handleDeleteMenu}
+      />
+
+      <ReceiptPrintModal
+        receipt={lastReceipt}
+        onClose={() => setLastReceipt(null)}
       />
 
       {toastMsg && <div className="pos-toast">{toastMsg}</div>}

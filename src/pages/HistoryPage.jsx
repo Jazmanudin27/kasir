@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { formatRupiah } from '../utils/format';
+import { printThermalReceipt } from '../utils/printReceipt';
 
 const RANGES = [
   { key: 'today', label: 'Hari Ini' },
@@ -181,13 +182,22 @@ export default function HistoryPage({ onNotify }) {
                   <div className="small text-muted fw-semibold">Detail Struk</div>
                   <h2 className="h5 fw-800 mb-0">{selectedTx.order_no}</h2>
                 </div>
-                <button
-                  className="btn btn-sm btn-outline-danger rounded-3"
-                  onClick={() => handleDelete(selectedTx)}
-                  title="Hapus transaksi"
-                >
-                  <i className="bi bi-trash3" />
-                </button>
+                <div className="d-flex gap-2">
+                  <button
+                    className="btn btn-sm btn-dark rounded-3 fw-semibold"
+                    onClick={() => printThermalReceipt(selectedTx, '58mm')}
+                    title="Cetak ulang struk thermal 58mm"
+                  >
+                    <i className="bi bi-printer-fill me-1" /> Cetak
+                  </button>
+                  <button
+                    className="btn btn-sm btn-outline-danger rounded-3"
+                    onClick={() => handleDelete(selectedTx)}
+                    title="Hapus transaksi"
+                  >
+                    <i className="bi bi-trash3" />
+                  </button>
+                </div>
               </div>
 
               <div className="p-4 flex-grow-1 overflow-y-auto">
