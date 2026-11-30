@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { api } from "./services/api";
+import { api, clearToken, getToken, setUnauthorizedHandler } from "./services/api";
 import {
   formatRupiah,
   getMenuImage,
@@ -10,6 +10,8 @@ import PriceModal from "./components/PriceModal";
 import CheckoutModal from "./components/CheckoutModal";
 import AddMenuModal from "./components/AddMenuModal";
 import ReceiptPrintModal from "./components/ReceiptPrintModal";
+import PinLockScreen from "./components/PinLockScreen";
+import ChangePinModal from "./components/ChangePinModal";
 import DashboardPage from "./pages/DashboardPage";
 import HistoryPage from "./pages/HistoryPage";
 import MenuManagePage from "./pages/MenuManagePage";
@@ -30,6 +32,9 @@ const NAV_ITEMS = [
 ];
 
 export default function App() {
+  const [authState, setAuthState] = useState("checking"); // checking | locked | unlocked
+  const [changePinOpen, setChangePinOpen] = useState(false);
+
   const [activePage, setActivePage] = useState("pos");
   const [products, setProducts] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -98,8 +103,40 @@ export default function App() {
   };
 
   useEffect(() => {
-    loadInitialData();
+    setUnauthorizedHandler(() => {
+      setAuthState("locked");
+    });
+
+    const token = getToken();
+    if (!token) {
+      setAuthState("locked");
+      return;
+    }
+
+    api
+      .checkAuth()
+      .then(() => setAuthState("unlocked"))
+      .catch(() => {
+        clearToken();
+        setAuthState("locked");
+      });
   }, []);
+
+  useEffect(() => {
+    if (authState === "unlocked") {
+      loadInitialData();
+    }
+  }, [authState]);
+
+  const handleLock = async () => {
+    try {
+      await api.logout();
+    } catch {
+      // ignore
+    }
+    clearToken();
+    setAuthState("locked");
+  };
 
   const categoryCounts = useMemo(() => {
     const counts = {
@@ -269,6 +306,23 @@ export default function App() {
     }
   };
 
+  if (authState === "checking") {
+    return (
+      <div className="pin-screen d-flex align-items-center justify-content-center text-white">
+        <div className="text-center">
+          <div className="brand-badge mx-auto mb-2 d-flex align-items-center justify-content-center">
+            <i className="bi bi-fire fs-4" />
+          </div>
+          <div className="small opacity-75">Memuat Kasir...</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (authState === "locked") {
+    return <PinLockScreen onUnlocked={() => setAuthState("unlocked")} />;
+  }
+
   return (
     <div className="pos-wrapper d-flex flex-column">
       {/* TOP HEADER NAVIGASI */}
@@ -301,12 +355,30 @@ export default function App() {
           ))}
         </nav>
 
-        <button
-          className="btn btn-add-menu fw-bold px-3 py-2"
-          onClick={openAddMenu}
-        >
-          <i className="bi bi-plus-lg me-1" /> Menu Baru
-        </button>
+        <div className="d-flex align-items-center gap-2">
+          <button
+            className="btn btn-add-menu fw-bold px-3 py-2"
+            onClick={openAddMenu}
+          >
+            <i className="bi bi-plus-lg me-1" /> Menu Baru
+          </button>
+          <button
+            type="button"
+            className="btn btn-header-icon"
+            title="Ganti PIN"
+            onClick={() => setChangePinOpen(true)}
+          >
+            <i className="bi bi-shield-lock-fill" />
+          </button>
+          <button
+            type="button"
+            className="btn btn-header-icon text-danger"
+            title="Kunci Layar"
+            onClick={handleLock}
+          >
+            <i className="bi bi-lock-fill" />
+          </button>
+        </div>
       </header>
 
       {/* HALAMAN AKTIF */}
@@ -590,6 +662,12 @@ export default function App() {
       <ReceiptPrintModal
         receipt={lastReceipt}
         onClose={() => setLastReceipt(null)}
+      />
+
+      <ChangePinModal
+        open={changePinOpen}
+        onClose={() => setChangePinOpen(false)}
+        onSuccess={showToast}
       />
 
       {toastMsg && <div className="pos-toast">{toastMsg}</div>}

@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -7,11 +8,25 @@ const dbPath = path.join(__dirname, 'kasir.db');
 
 export const db = new DatabaseSync(dbPath);
 
+export function hashPin(pin) {
+  return crypto.createHash('sha256').update(`haji-aah-putra-pin:${String(pin)}`).digest('hex');
+}
+
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA synchronous = NORMAL;
   PRAGMA busy_timeout = 5000;
   PRAGMA foreign_keys = ON;
+
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
 
   CREATE TABLE IF NOT EXISTS products (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -73,4 +88,11 @@ if (countRow.count === 0) {
   for (const [name, category] of initialMenus) {
     insert.run(name, category, '');
   }
+}
+
+// Seed PIN default (123456 atau dari env KASIR_PIN) jika belum ada
+const pinRow = db.prepare("SELECT value FROM settings WHERE key = 'pin_hash'").get();
+if (!pinRow) {
+  const defaultPin = process.env.KASIR_PIN || '123456';
+  db.prepare("INSERT INTO settings (key, value) VALUES ('pin_hash', ?)").run(hashPin(defaultPin));
 }

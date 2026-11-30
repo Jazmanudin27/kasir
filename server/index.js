@@ -1,9 +1,10 @@
 import express from 'express';
 import cors from 'cors';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { db } from './db.js';
+import { db, hashPin } from './db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -12,10 +13,76 @@ const PORT = process.env.PORT || 4000;
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
 
+function extractToken(req) {
+  const auth = req.headers.authorization || '';
+  if (auth.startsWith('Bearer ')) return auth.slice(7).trim();
+  return '';
+}
+
+function requireAuth(req, res, next) {
+  const token = extractToken(req);
+  if (!token) {
+    return res.status(401).json({ error: 'Akses ditolak. Silakan masukkan PIN.' });
+  }
+  const session = db.prepare('SELECT token FROM sessions WHERE token = ?').get(token);
+  if (!session) {
+    return res.status(401).json({ error: 'Sesi berakhir. Silakan masukkan PIN kembali.' });
+  }
+  req.authToken = token;
+  next();
+}
+
 // Health check
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', app: 'Kasir Haji Aah Putra API' });
 });
+
+// POST login PIN
+app.post('/api/auth/login', (req, res) => {
+  const pin = String(req.body?.pin || '').trim();
+  if (!/^\d{4,6}$/.test(pin)) {
+    return res.status(400).json({ error: 'PIN harus 4–6 digit angka.' });
+  }
+  const row = db.prepare("SELECT value FROM settings WHERE key = 'pin_hash'").get();
+  if (!row || hashPin(pin) !== row.value) {
+    return res.status(401).json({ error: 'PIN salah!' });
+  }
+  const token = crypto.randomBytes(32).toString('hex');
+  db.prepare('INSERT INTO sessions (token) VALUES (?)').run(token);
+  res.json({ token });
+});
+
+// GET cek sesi aktif
+app.get('/api/auth/me', requireAuth, (_req, res) => {
+  res.json({ authenticated: true });
+});
+
+// POST logout / kunci layar
+app.post('/api/auth/logout', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM sessions WHERE token = ?').run(req.authToken);
+  res.json({ logged_out: true });
+});
+
+// POST ganti PIN (wajib sudah login + PIN lama benar)
+app.post('/api/auth/change-pin', requireAuth, (req, res) => {
+  const oldPin = String(req.body?.old_pin || '').trim();
+  const newPin = String(req.body?.new_pin || '').trim();
+  if (!/^\d{6}$/.test(newPin)) {
+    return res.status(400).json({ error: 'PIN baru harus tepat 6 digit angka.' });
+  }
+  const row = db.prepare("SELECT value FROM settings WHERE key = 'pin_hash'").get();
+  if (!row || hashPin(oldPin) !== row.value) {
+    return res.status(401).json({ error: 'PIN lama salah!' });
+  }
+  db.prepare("UPDATE settings SET value = ? WHERE key = 'pin_hash'").run(hashPin(newPin));
+  res.json({ updated: true });
+});
+
+// Kunci semua endpoint data di bawah ini
+app.use('/api/products', requireAuth);
+app.use('/api/transactions', requireAuth);
+app.use('/api/dashboard', requireAuth);
+app.use('/api/next-order-no', requireAuth);
 
 // GET semua menu
 app.get('/api/products', (_req, res) => {
