@@ -42,6 +42,34 @@ app.post('/api/products', (req, res) => {
   res.status(201).json(created);
 });
 
+// PUT edit menu (nama, kategori, gambar)
+app.put('/api/products/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const { name, category, img } = req.body || {};
+  if (!name || !String(name).trim()) {
+    return res.status(400).json({ error: 'Nama menu wajib diisi.' });
+  }
+  const existing = db.prepare('SELECT id, img FROM products WHERE id = ?').get(id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Menu tidak ditemukan.' });
+  }
+  const validCategories = ['lauk', 'kuah', 'minuman', 'tambahan'];
+  const cat = validCategories.includes(category) ? category : 'lauk';
+  const nextImg = img === undefined ? existing.img : String(img || '');
+
+  db.prepare('UPDATE products SET name = ?, category = ?, img = ? WHERE id = ?').run(
+    String(name).trim(),
+    cat,
+    nextImg,
+    id
+  );
+
+  const updated = db
+    .prepare('SELECT id, name, category, img, created_at FROM products WHERE id = ?')
+    .get(id);
+  res.json(updated);
+});
+
 // DELETE hapus menu
 app.delete('/api/products/:id', (req, res) => {
   const id = Number(req.params.id);

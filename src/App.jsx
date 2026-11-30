@@ -6,6 +6,7 @@ import CheckoutModal from './components/CheckoutModal';
 import AddMenuModal from './components/AddMenuModal';
 import DashboardPage from './pages/DashboardPage';
 import HistoryPage from './pages/HistoryPage';
+import MenuManagePage from './pages/MenuManagePage';
 
 const CATEGORIES = [
   { key: 'all', label: 'Semua', icon: 'bi-grid-fill' },
@@ -17,6 +18,7 @@ const CATEGORIES = [
 
 const NAV_ITEMS = [
   { key: 'pos', label: 'Kasir', icon: 'bi-grid-1x2-fill' },
+  { key: 'menu', label: 'Menu', icon: 'bi-box-seam-fill' },
   { key: 'history', label: 'Histori', icon: 'bi-receipt-cutoff' },
   { key: 'dashboard', label: 'Rekap', icon: 'bi-bar-chart-line-fill' }
 ];
@@ -36,7 +38,8 @@ export default function App() {
 
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [menuModalOpen, setMenuModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
 
   const [saving, setSaving] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
@@ -155,15 +158,55 @@ export default function App() {
     }
   };
 
+  const openAddMenu = () => {
+    setEditingProduct(null);
+    setMenuModalOpen(true);
+  };
+
+  const openEditMenu = (product) => {
+    setEditingProduct(product);
+    setMenuModalOpen(true);
+  };
+
   const handleSaveMenu = async (payload) => {
     setSaving(true);
     try {
-      const created = await api.createProduct(payload);
-      setProducts((prev) => [created, ...prev]);
-      setAddMenuOpen(false);
-      showToast(`Menu "${created.name}" disimpan ke database`);
+      if (payload.id) {
+        const updated = await api.updateProduct(payload.id, payload);
+        setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+        setCart((prev) =>
+          prev.map((c) =>
+            c.id === updated.id ? { ...c, name: updated.name, img: getMenuImage(updated.img) } : c
+          )
+        );
+        setMenuModalOpen(false);
+        setEditingProduct(null);
+        showToast(`Menu "${updated.name}" diperbarui`);
+      } else {
+        const created = await api.createProduct(payload);
+        setProducts((prev) => [created, ...prev]);
+        setMenuModalOpen(false);
+        showToast(`Menu "${created.name}" disimpan ke database`);
+      }
     } catch (err) {
-      showToast(err.message || 'Gagal menambah menu');
+      showToast(err.message || 'Gagal menyimpan menu');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteMenu = async (product) => {
+    if (!window.confirm(`Hapus menu "${product.name}"?`)) return;
+    setSaving(true);
+    try {
+      await api.deleteProduct(product.id);
+      setProducts((prev) => prev.filter((p) => p.id !== product.id));
+      setCart((prev) => prev.filter((c) => c.id !== product.id));
+      setMenuModalOpen(false);
+      setEditingProduct(null);
+      showToast(`Menu "${product.name}" dihapus`);
+    } catch (err) {
+      showToast(err.message || 'Gagal menghapus menu');
     } finally {
       setSaving(false);
     }
@@ -198,7 +241,7 @@ export default function App() {
           ))}
         </nav>
 
-        <button className="btn btn-add-menu fw-bold px-3 py-2" onClick={() => setAddMenuOpen(true)}>
+        <button className="btn btn-add-menu fw-bold px-3 py-2" onClick={openAddMenu}>
           <i className="bi bi-plus-lg me-1" /> Menu Baru
         </button>
       </header>
@@ -208,6 +251,13 @@ export default function App() {
         <DashboardPage />
       ) : activePage === 'history' ? (
         <HistoryPage onNotify={showToast} />
+      ) : activePage === 'menu' ? (
+        <MenuManagePage
+          products={products}
+          onAdd={openAddMenu}
+          onEdit={openEditMenu}
+          onDelete={handleDeleteMenu}
+        />
       ) : (
         <div className="flex-grow-1 d-flex flex-column flex-md-row overflow-hidden min-w-0">
           {/* KIRI: KATALOG MENU */}
@@ -431,10 +481,15 @@ export default function App() {
       />
 
       <AddMenuModal
-        open={addMenuOpen}
+        open={menuModalOpen}
+        product={editingProduct}
         saving={saving}
-        onClose={() => setAddMenuOpen(false)}
+        onClose={() => {
+          setMenuModalOpen(false);
+          setEditingProduct(null);
+        }}
         onSave={handleSaveMenu}
+        onDelete={handleDeleteMenu}
       />
 
       {toastMsg && <div className="pos-toast">{toastMsg}</div>}
