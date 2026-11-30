@@ -34,6 +34,7 @@ const NAV_ITEMS = [
 export default function App() {
   const [authState, setAuthState] = useState("checking"); // checking | locked | unlocked
   const [changePinOpen, setChangePinOpen] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState(null);
 
   const [activePage, setActivePage] = useState("pos");
   const [products, setProducts] = useState([]);
@@ -121,6 +122,30 @@ export default function App() {
         setAuthState("locked");
       });
   }, []);
+
+  useEffect(() => {
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const onAppInstalled = () => setInstallPrompt(null);
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onAppInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onAppInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === "accepted") {
+      setInstallPrompt(null);
+      showToast("Aplikasi berhasil dipasang ke layar utama");
+    }
+  };
 
   useEffect(() => {
     if (authState === "unlocked") {
@@ -356,6 +381,16 @@ export default function App() {
         </nav>
 
         <div className="d-flex align-items-center gap-2">
+          {installPrompt && (
+            <button
+              type="button"
+              className="btn btn-outline-primary btn-sm fw-bold rounded-3 px-2 py-2"
+              onClick={handleInstallApp}
+              title="Install ke Layar Utama"
+            >
+              <i className="bi bi-download me-1" /> Install
+            </button>
+          )}
           <button
             className="btn btn-add-menu fw-bold px-3 py-2"
             onClick={openAddMenu}
