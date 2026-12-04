@@ -50,6 +50,9 @@ export const api = {
   logout: () => request('/auth/logout', { method: 'POST' }),
   changePin: (old_pin, new_pin) =>
     request('/auth/change-pin', { method: 'POST', body: JSON.stringify({ old_pin, new_pin }) }),
+  getSettings: () => request('/settings'),
+  updateSettings: (payload) =>
+    request('/settings', { method: 'PUT', body: JSON.stringify(payload) }),
 
   getProducts: () => request('/products'),
   createProduct: (payload) =>

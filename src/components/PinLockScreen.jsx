@@ -16,7 +16,7 @@ export default function PinLockScreen({ onUnlocked }) {
     try {
       const res = await api.login(code);
       setToken(res.token);
-      onUnlocked();
+      onUnlocked(res);
     } catch (err) {
       setError(err.message || 'PIN salah!');
       setShaking(true);

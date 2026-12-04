@@ -13,6 +13,29 @@ const PORT = process.env.PORT || 4000;
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
 
+function getSetting(key, fallback = '') {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+  return row ? row.value : fallback;
+}
+
+function setSetting(key, value) {
+  db.prepare(
+    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+  ).run(key, String(value));
+}
+
+function getBillingInfo() {
+  return {
+    locked: getSetting('billing_locked', '1') === '1',
+    amount: Number(getSetting('billing_amount', '700000')) || 700000,
+    message: getSetting(
+      'billing_message',
+      'Aplikasi belum dapat digunakan karena pembayaran belum dilunasi. Segera hubungi Admin untuk aktivasi.'
+    ),
+    contact: getSetting('billing_contact', '')
+  };
+}
+
 function extractToken(req) {
   const auth = req.headers.authorization || '';
   if (auth.startsWith('Bearer ')) return auth.slice(7).trim();
@@ -24,11 +47,31 @@ function requireAuth(req, res, next) {
   if (!token) {
     return res.status(401).json({ error: 'Akses ditolak. Silakan masukkan PIN.' });
   }
-  const session = db.prepare('SELECT token FROM sessions WHERE token = ?').get(token);
+  const session = db.prepare('SELECT token, role FROM sessions WHERE token = ?').get(token);
   if (!session) {
     return res.status(401).json({ error: 'Sesi berakhir. Silakan masukkan PIN kembali.' });
   }
   req.authToken = token;
+  req.authRole = session.role || 'kasir';
+  next();
+}
+
+function requireSuperAdmin(req, res, next) {
+  if (req.authRole !== 'super_admin') {
+    return res.status(403).json({ error: 'Khusus Super Admin.' });
+  }
+  next();
+}
+
+function requireActiveBilling(req, res, next) {
+  if (req.authRole === 'super_admin') return next();
+  const billing = getBillingInfo();
+  if (billing.locked) {
+    return res.status(402).json({
+      error: 'Pembayaran aplikasi belum dilunasi. Segera hubungi Admin.',
+      billing
+    });
+  }
   next();
 }
 
@@ -37,24 +80,36 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', app: 'Kasir Haji Aah Putra API' });
 });
 
-// POST login PIN
+// POST login PIN (Kasir 123456 atau Super Admin 271998)
 app.post('/api/auth/login', (req, res) => {
   const pin = String(req.body?.pin || '').trim();
   if (!/^\d{4,6}$/.test(pin)) {
     return res.status(400).json({ error: 'PIN harus 4–6 digit angka.' });
   }
-  const row = db.prepare("SELECT value FROM settings WHERE key = 'pin_hash'").get();
-  if (!row || hashPin(pin) !== row.value) {
+
+  const hashed = hashPin(pin);
+  const superHash = getSetting('super_admin_pin_hash');
+  const kasirHash = getSetting('pin_hash');
+
+  let role = null;
+  if (superHash && hashed === superHash) {
+    role = 'super_admin';
+  } else if (kasirHash && hashed === kasirHash) {
+    role = 'kasir';
+  }
+
+  if (!role) {
     return res.status(401).json({ error: 'PIN salah!' });
   }
+
   const token = crypto.randomBytes(32).toString('hex');
-  db.prepare('INSERT INTO sessions (token) VALUES (?)').run(token);
-  res.json({ token });
+  db.prepare('INSERT INTO sessions (token, role) VALUES (?, ?)').run(token, role);
+  res.json({ token, role, billing: getBillingInfo() });
 });
 
 // GET cek sesi aktif
-app.get('/api/auth/me', requireAuth, (_req, res) => {
-  res.json({ authenticated: true });
+app.get('/api/auth/me', requireAuth, (req, res) => {
+  res.json({ authenticated: true, role: req.authRole, billing: getBillingInfo() });
 });
 
 // POST logout / kunci layar
@@ -63,26 +118,59 @@ app.post('/api/auth/logout', requireAuth, (req, res) => {
   res.json({ logged_out: true });
 });
 
-// POST ganti PIN (wajib sudah login + PIN lama benar)
+// POST ganti PIN (Kasir ganti PIN kasir; Super Admin bisa ganti PIN kasir)
 app.post('/api/auth/change-pin', requireAuth, (req, res) => {
   const oldPin = String(req.body?.old_pin || '').trim();
   const newPin = String(req.body?.new_pin || '').trim();
   if (!/^\d{6}$/.test(newPin)) {
     return res.status(400).json({ error: 'PIN baru harus tepat 6 digit angka.' });
   }
-  const row = db.prepare("SELECT value FROM settings WHERE key = 'pin_hash'").get();
-  if (!row || hashPin(oldPin) !== row.value) {
+  const key = req.authRole === 'super_admin' ? 'super_admin_pin_hash' : 'pin_hash';
+  const currentHash = getSetting(key);
+  if (!currentHash || hashPin(oldPin) !== currentHash) {
     return res.status(401).json({ error: 'PIN lama salah!' });
   }
-  db.prepare("UPDATE settings SET value = ? WHERE key = 'pin_hash'").run(hashPin(newPin));
+  setSetting(key, hashPin(newPin));
   res.json({ updated: true });
 });
 
-// Kunci semua endpoint data di bawah ini
-app.use('/api/products', requireAuth);
-app.use('/api/transactions', requireAuth);
-app.use('/api/dashboard', requireAuth);
-app.use('/api/next-order-no', requireAuth);
+// GET & PUT Settings (KHUSUS SUPER ADMIN)
+app.get('/api/settings', requireAuth, requireSuperAdmin, (_req, res) => {
+  res.json({ billing: getBillingInfo() });
+});
+
+app.put('/api/settings', requireAuth, requireSuperAdmin, (req, res) => {
+  const { locked, amount, message, contact, new_kasir_pin } = req.body || {};
+
+  if (typeof locked === 'boolean') {
+    setSetting('billing_locked', locked ? '1' : '0');
+  }
+  if (amount !== undefined) {
+    const num = Math.max(0, Number(amount) || 0);
+    setSetting('billing_amount', String(num));
+  }
+  if (typeof message === 'string') {
+    setSetting('billing_message', message.trim());
+  }
+  if (typeof contact === 'string') {
+    setSetting('billing_contact', contact.trim());
+  }
+  if (new_kasir_pin && String(new_kasir_pin).trim()) {
+    const kp = String(new_kasir_pin).trim();
+    if (!/^\d{6}$/.test(kp)) {
+      return res.status(400).json({ error: 'PIN Kasir baru harus 6 digit angka.' });
+    }
+    setSetting('pin_hash', hashPin(kp));
+  }
+
+  res.json({ updated: true, billing: getBillingInfo() });
+});
+
+// Kunci semua endpoint data (wajib login + billing aktif untuk non-super-admin)
+app.use('/api/products', requireAuth, requireActiveBilling);
+app.use('/api/transactions', requireAuth, requireActiveBilling);
+app.use('/api/dashboard', requireAuth, requireActiveBilling);
+app.use('/api/next-order-no', requireAuth, requireActiveBilling);
 
 // GET semua menu (urut A-Z)
 app.get('/api/products', (_req, res) => {

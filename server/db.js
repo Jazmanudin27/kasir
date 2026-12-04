@@ -25,6 +25,7 @@ db.exec(`
 
   CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,
+    role TEXT NOT NULL DEFAULT 'kasir',
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
@@ -64,10 +65,15 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_transaction_items_tx_id ON transaction_items(transaction_id);
 `);
 
-// Migrasi aman untuk database lama yang belum punya kolom payment_method
+// Migrasi aman untuk database lama yang belum punya kolom payment_method / role
 const txCols = db.prepare('PRAGMA table_info(transactions)').all();
 if (!txCols.some((c) => c.name === 'payment_method')) {
   db.exec("ALTER TABLE transactions ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'Tunai'");
+}
+
+const sessionCols = db.prepare('PRAGMA table_info(sessions)').all();
+if (!sessionCols.some((c) => c.name === 'role')) {
+  db.exec("ALTER TABLE sessions ADD COLUMN role TEXT NOT NULL DEFAULT 'kasir'");
 }
 
 const countRow = db.prepare('SELECT COUNT(*) as count FROM products').get();
@@ -97,9 +103,20 @@ if (countRow.count === 0) {
   }
 }
 
-// Seed PIN default (123456 atau dari env KASIR_PIN) jika belum ada
-const pinRow = db.prepare("SELECT value FROM settings WHERE key = 'pin_hash'").get();
-if (!pinRow) {
-  const defaultPin = process.env.KASIR_PIN || '123456';
-  db.prepare("INSERT INTO settings (key, value) VALUES ('pin_hash', ?)").run(hashPin(defaultPin));
-}
+// Seed PIN & pengaturan tagihan default jika belum ada
+const upsertDefaultSetting = (key, value) => {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+  if (!row) {
+    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(key, String(value));
+  }
+};
+
+upsertDefaultSetting('pin_hash', hashPin(process.env.KASIR_PIN || '123456'));
+upsertDefaultSetting('super_admin_pin_hash', hashPin(process.env.SUPER_ADMIN_PIN || '271998'));
+upsertDefaultSetting('billing_locked', '1');
+upsertDefaultSetting('billing_amount', '700000');
+upsertDefaultSetting(
+  'billing_message',
+  'Aplikasi belum dapat digunakan karena pembayaran belum dilunasi. Segera hubungi Admin untuk aktivasi.'
+);
+upsertDefaultSetting('billing_contact', '');

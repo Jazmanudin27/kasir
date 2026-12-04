@@ -12,9 +12,11 @@ import AddMenuModal from "./components/AddMenuModal";
 import ReceiptPrintModal from "./components/ReceiptPrintModal";
 import PinLockScreen from "./components/PinLockScreen";
 import ChangePinModal from "./components/ChangePinModal";
+import BillingLockModal from "./components/BillingLockModal";
 import DashboardPage from "./pages/DashboardPage";
 import HistoryPage from "./pages/HistoryPage";
 import MenuManagePage from "./pages/MenuManagePage";
+import SettingsPage from "./pages/SettingsPage";
 
 const CATEGORIES = [
   { key: "all", label: "Semua", icon: "bi-grid-fill" },
@@ -29,10 +31,13 @@ const NAV_ITEMS = [
   { key: "menu", label: "Menu", icon: "bi-box-seam-fill" },
   { key: "history", label: "Histori", icon: "bi-receipt-cutoff" },
   { key: "dashboard", label: "Rekap", icon: "bi-bar-chart-line-fill" },
+  { key: "settings", label: "Settings", icon: "bi-gear-fill", superAdminOnly: true },
 ];
 
 export default function App() {
   const [authState, setAuthState] = useState("checking"); // checking | locked | unlocked
+  const [userRole, setUserRole] = useState("kasir"); // kasir | super_admin
+  const [billing, setBilling] = useState({ locked: false, amount: 700000, message: "", contact: "" });
   const [changePinOpen, setChangePinOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
 
@@ -116,7 +121,11 @@ export default function App() {
 
     api
       .checkAuth()
-      .then(() => setAuthState("unlocked"))
+      .then((res) => {
+        setUserRole(res.role || "kasir");
+        if (res.billing) setBilling(res.billing);
+        setAuthState("unlocked");
+      })
       .catch(() => {
         clearToken();
         setAuthState("locked");
@@ -147,11 +156,13 @@ export default function App() {
     }
   };
 
+  const isBillingBlocked = userRole !== "super_admin" && Boolean(billing?.locked);
+
   useEffect(() => {
-    if (authState === "unlocked") {
+    if (authState === "unlocked" && !isBillingBlocked) {
       loadInitialData();
     }
-  }, [authState]);
+  }, [authState, isBillingBlocked]);
 
   const handleLock = async () => {
     try {
@@ -160,6 +171,8 @@ export default function App() {
       // ignore
     }
     clearToken();
+    setUserRole("kasir");
+    setActivePage("pos");
     setAuthState("locked");
   };
 
@@ -350,8 +363,26 @@ export default function App() {
   }
 
   if (authState === "locked") {
-    return <PinLockScreen onUnlocked={() => setAuthState("unlocked")} />;
+    return (
+      <PinLockScreen
+        onUnlocked={(res) => {
+          const nextRole = res?.role || "kasir";
+          setUserRole(nextRole);
+          if (res?.billing) setBilling(res.billing);
+          setActivePage("pos");
+          setAuthState("unlocked");
+        }}
+      />
+    );
   }
+
+  if (isBillingBlocked) {
+    return <BillingLockModal billing={billing} onSwitchAccount={handleLock} />;
+  }
+
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => !item.superAdminOnly || userRole === "super_admin",
+  );
 
   return (
     <div className="pos-wrapper d-flex flex-column">
@@ -362,7 +393,14 @@ export default function App() {
             <i className="bi bi-fire fs-4" />
           </div>
           <div>
-            <h1 className="h6 mb-0 fw-800 brand-title">Haji Aah Putra</h1>
+            <div className="d-flex align-items-center gap-2">
+              <h1 className="h6 mb-0 fw-800 brand-title">Haji Aah Putra</h1>
+              {userRole === "super_admin" && (
+                <span className="badge text-bg-dark" style={{ fontSize: "0.65rem" }}>
+                  SUPER ADMIN
+                </span>
+              )}
+            </div>
             <small className="clock-text">{clock}</small>
           </div>
         </div>
@@ -372,7 +410,7 @@ export default function App() {
           className="top-nav-group d-flex align-items-center p-1"
           aria-label="Navigasi Utama"
         >
-          {NAV_ITEMS.map((item) => (
+          {visibleNavItems.map((item) => (
             <button
               key={item.key}
               type="button"
@@ -422,7 +460,13 @@ export default function App() {
       </header>
 
       {/* HALAMAN AKTIF */}
-      {activePage === "dashboard" ? (
+      {activePage === "settings" && userRole === "super_admin" ? (
+        <SettingsPage
+          billing={billing}
+          onBillingUpdated={setBilling}
+          onNotify={showToast}
+        />
+      ) : activePage === "dashboard" ? (
         <DashboardPage />
       ) : activePage === "history" ? (
         <HistoryPage onNotify={showToast} />
